@@ -47,13 +47,19 @@ body:has(#demo:not([hidden])) main{padding-top:clamp(14px,2.5vw,34px)}
 <figcaption class="muted">Vista del montaje basada en el CAD del proyecto · separación nominal de 10 mm</figcaption></figure>
 </article>
 <article class="slide" hidden aria-label="Propósito y alcance">
-<h2>De la posición de la esfera a una salida observable</h2>
-<div class="split"><div><h3>Levitador previsto</h3><p>Un sensor mide la separación de la esfera. El microcontrolador calcula la acción de control y un electroimán ajusta la fuerza de atracción.</p>
-<p class="muted">Integración pendiente con sensor, bobina y lazo de corriente.</p></div>
-<div><h3>Prueba de banco</h3><p>El navegador genera la entrada y permite aplicar perturbaciones. La Nucleo valida la muestra, indica el estado por LED LD2 y actualiza la salida PWM.</p><p class="muted">El retorno de la esfera lo calcula el navegador con un modelo ilustrativo.</p></div></div>
+<h2>Qué controla el STM32</h2>
+<h3>Lazo de control del montaje físico previsto</h3>
+<div class="diagram" role="img" aria-label="El sensor óptico entrega un voltaje al ADC. El STM32 procesa la muestra y TIM2 genera PWM. La etapa de potencia conmuta la bobina y la fuerza cambia la posición de la esfera.">
+<span class="node">Sensor óptico</span><span class="arrow">→</span><span class="node">ADC del STM32</span><span class="arrow">→</span><span class="node">Control en firmware</span><span class="arrow">→</span><span class="node">TIM2 · PWM</span><span class="arrow">→</span><span class="node">Etapa MOSFET · bobina</span>
+</div>
+<div class="split">
+<div><h3>Entrada analógica</h3><p>La posición de la esfera cambia la señal del sensor. El ADC mide su voltaje y el firmware usa la curva de calibración para estimar la separación.</p></div>
+<div><h3>Salida de control</h3><p>El STM32 calcula una orden de PWM. El MOSFET pertenece a la etapa externa que conmuta la corriente de la bobina. La fuerza resultante vuelve a cambiar la posición que lee el sensor.</p></div>
+</div>
+<p class="speak">En el banco se probó la entrada por USART2 y la consigna PWM. El ADC del sensor, la realimentación de corriente y la etapa MOSFET con bobina quedan por integrar.</p>
 </article>
 <article class="slide" hidden aria-label="Arquitectura y conexiones">
-<h2>De Alejar a la salida</h2>
+<h2>Cómo procesa el STM32 una posición</h2>
 <div class="diagram" role="img" aria-label="El simulador envía posiciones y recibe telemetría por USART2. La aplicación de banco actualiza la OLED, el LED LD2 y el PWM en A0.">
 <span class="node">Simulador</span><span class="arrow">↔</span><span class="node">USB ST-LINK · USART2</span><span class="arrow">↔</span><span class="node">Parser POS · aplicación</span><span class="arrow">→</span><span class="node">OLED · LD2 · PWM</span>
 </div>
@@ -88,9 +94,9 @@ if (now - last_update >= UPDATE_MS) {
     update(now);
 }</pre><p class="muted">Bucle cooperativo sin RTOS. Una trama incompleta devuelve el control al bucle. El contador de actualizaciones permite comprobarlo.</p></div></div>
 </article>
-<article class="slide" hidden id="demo" aria-label="Demostración interactiva">
-<h2>Demostración en vivo</h2>
-<p class="demo-intro">Conecta e inicia el envío. <strong>Centrar → STABLE</strong> · <strong>Mantener + Alejar → MOVING</strong> · <strong>Detener &gt; 1,5 s → STALE</strong>.</p>
+<article class="slide" hidden id="demo" aria-label="Modelo del levitador">
+<h2>Modelo del levitador</h2>
+<p class="demo-intro">Señala el sensor, la esfera y el electroimán. <strong>Acercar</strong> y <strong>Alejar</strong> ilustran cómo cambia la posición en el modelo. La evidencia de la Nucleo está en las dos diapositivas siguientes.</p>
 <div id="app">
 <figure class="model-stage">
 <canvas class="model-view" id="levitator-scene" width="1120" height="660" role="img" aria-label="Montaje del levitador con la esfera en movimiento"></canvas>
