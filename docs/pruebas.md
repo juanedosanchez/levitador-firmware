@@ -21,4 +21,24 @@ STAT,2439,240,11500,MOVING,542,0
 STAT,3839,380,11500,STALE,0,0
 ```
 
-El último `STAT` confirma el estado y la consigna PWM cero. `pos_um` conserva la última posición aceptada. La OLED muestra guiones para una posición vencida. Siguen pendientes la traza con la trama fragmentada y la medición física en A0.
+El último `STAT` confirma el estado y la consigna PWM cero. `pos_um` conserva la última posición aceptada. La OLED muestra guiones para una posición vencida. La medición física en A0 sigue pendiente.
+
+## Concurrencia y caducidad observadas
+
+Extracto de las filas 1316–1331 de `traza-levitador.csv`. Se omiten los STAT repetidos entre MOVING y STALE. La primera columna está en milisegundos del computador.
+
+```text
+75885.7  TX parcial  "POS,"
+75903.8  RX          STAT,502039,50200,10000,STALE,0,0
+76102.9  RX          STAT,502239,50220,10000,STALE,0,0
+76302.8  RX          STAT,502439,50240,10000,STALE,0,0
+76502.8  RX          STAT,502639,50260,10000,STALE,0,0
+76639.2  TX final    "11.50\n"
+76641.9  RX          ACK,POS
+76702.9  RX          STAT,502839,50280,11500,MOVING,542,0
+78303.0  RX          STAT,504439,50440,11500,STALE,0,0
+```
+
+Los fragmentos quedaron separados por 753,5 ms según el reloj del computador. Hubo cuatro STAT. Entre el primero y el cuarto, el contador pasó de 50200 a 50260 y la posición registrada se mantuvo en 10,00 mm. La placa ya estaba en STALE al iniciar. Tras ACK,POS aplicó 11,50 mm y 54,2 %. Volvió a STALE con duty cero al quedar sin nuevas muestras. En otro tramo aparecen 10 respuestas `ERR,FRAME` seguidas de recuperación con `ACK,POS`. La traza no identifica la causa.
+
+Si el computador no admite ambos dispositivos USB a la vez, conecta la Nucleo al equipo que ejecuta el simulador y el analizador lógico a un segundo equipo. Conecta el canal del analizador a A0 y su GND al GND de la Nucleo. Mantén abierto el envío de posiciones mientras capturas cada punto.

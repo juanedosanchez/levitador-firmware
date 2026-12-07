@@ -131,7 +131,7 @@ RX   STAT,510800,51080,10000,STABLE,478,0</pre>
 <h2>Requisitos y pruebas</h2>
 <table><thead><tr><th>Requisito</th><th>Prueba</th><th>Evidencia / resultado</th></tr></thead><tbody>
 <tr><td>Aceptar posiciones</td><td>Enviar posiciones durante el retorno simulado</td><td><strong>Observado.</strong> ACK, transición a STABLE y cambio de duty en STAT.</td></tr>
-<tr><td>Coordinar eventos cercanos</td><td>Enviar una trama en dos partes separadas por 750 ms</td><td>Pendiente de captura. Esperado: STAT entre fragmentos, con el contador avanzando y la posición anterior hasta completar la línea.</td></tr>
+<tr><td>Coordinar eventos cercanos</td><td>Enviar una trama en dos partes separadas por 750 ms</td><td>Observado. Cuatro STAT durante la pausa de 753,5 ms. ACK y posición nueva después del segundo fragmento.</td></tr>
 <tr><td>Responder a pérdida de entrada</td><td>Detener el envío más de 1,5 s</td><td>Observado por UART: STALE y duty cero.</td></tr>
 <tr><td>Verificar PWM físico</td><td>Capturar A0 a 10 mm y después mantener +1,5 mm</td><td>Pendiente de medición. Esperado: período de 40 µs en ambos casos y duty de 47,8 % a ≈54,2 %.</td></tr>
 </tbody></table>
@@ -139,6 +139,15 @@ RX   STAT,510800,51080,10000,STABLE,478,0</pre>
 <pre>STAT,2239,220,10000,STABLE,478,0
 STAT,2439,240,11500,MOVING,542,0
 STAT,3839,380,11500,STALE,0,0</pre>
+<details><summary>Ver traza de concurrencia y caducidad</summary><pre>75885.7  TX parcial  &quot;POS,&quot;
+75903.8  RX          STAT,502039,50200,10000,STALE,0,0
+76102.9  RX          STAT,502239,50220,10000,STALE,0,0
+76302.8  RX          STAT,502439,50240,10000,STALE,0,0
+76502.8  RX          STAT,502639,50260,10000,STALE,0,0
+76639.2  TX final    &quot;11.50\n&quot;
+76641.9  RX          ACK,POS
+76702.9  RX          STAT,502839,50280,11500,MOVING,542,0
+78303.0  RX          STAT,504439,50440,11500,STALE,0,0</pre><p class="muted">Los fragmentos quedaron separados por 753,5 ms según el reloj del computador. Hubo cuatro STAT. Entre el primero y el cuarto, el contador pasó de 50200 a 50260 y la posición registrada se mantuvo en 10,00 mm. La placa ya estaba en STALE al iniciar. Tras ACK,POS aplicó 11,50 mm y 54,2 %. Volvió a STALE con duty cero al quedar sin nuevas muestras.</p><p class="muted">En otro tramo hubo 10 ERR,FRAME y luego ACK,POS. La causa queda por determinar.</p></details>
 <p class="muted">Instrumento en A0–GND. Para osciloscopio, comenzar en 10 µs/div con disparo por flanco ascendente.</p>
 </article>
 </main>
