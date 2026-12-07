@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levitador magnético · Sustentación de firmware</title>
+<style>
+:root{--paper:#f7f5ef;--ink:#202522;--muted:#59625c;--rule:#d6d9d0;--accent:#265c4c;--face:Georgia,'Times New Roman',serif;font:17px system-ui;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #377c69;outline-offset:3px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px clamp(20px,5vw,80px);font-size:.79rem}
+header{border-bottom:1px solid var(--rule)}header strong{font-weight:650}header span,#count,small,.muted{color:var(--muted)}
+nav{position:fixed;inset:auto 0 0;z-index:2;background:var(--paper);border-top:1px solid var(--rule)}
+button{color:inherit;border:1px solid #bac5bc;border-radius:5px;background:#fffcf5;padding:.42em .72em;cursor:pointer}button:hover:not(:disabled){background:#e9eee6}button:disabled{opacity:.45;cursor:default}
+nav button{border-color:transparent;background:transparent}#count{flex:1;text-align:center}
+main{max-width:1560px;margin:auto;padding:clamp(30px,5vw,76px) clamp(22px,5vw,78px) 98px}.slide[hidden]{display:none}
+h1,h2{letter-spacing:-.04em}.slide>h2,.cover h1{font:400 clamp(2.65rem,5.4vw,5.5rem)/.99 var(--face);letter-spacing:-.055em;margin:0 0 .48em;max-width:20ch}
+.slide>h2{font-size:clamp(2.2rem,4.7vw,4.25rem);max-width:25ch}h3{font-size:1rem;margin:0;color:var(--accent)}
+h3+p{margin-top:.55rem}.lead{font-size:clamp(1rem,1.45vw,1.28rem);max-width:33ch}p,li{line-height:1.55}p{max-width:77ch}strong,.accent{color:var(--accent)}
+.cover:not([hidden]){display:grid;grid-template-columns:minmax(250px,.69fr) minmax(0,1.45fr);gap:clamp(24px,4vw,66px);align-items:center;min-height:65vh}
+.cover figure{margin:0}.cover figcaption,.model-stage small{display:block;font-size:.77rem;margin-top:9px}
+.model-view{display:block;width:100%;height:auto;aspect-ratio:560/330;background:#0a161f;border-radius:5px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,4vw,55px)}.split ul{margin:0;padding-left:1.2em}.split li+li{margin-top:1em}
+.diagram{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:25px 0}.node{padding:9px 12px;border-block:1px solid var(--rule);font-weight:600}.arrow{color:var(--accent)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--rule);vertical-align:top}th{color:var(--accent);font-size:.82rem}td{line-height:1.45}
+pre{background:#14242b;color:#e2ede8;border-radius:5px;padding:14px;overflow:auto;font-size:clamp(.7rem,1.32vw,.9rem);line-height:1.65}
+#demo>h2{font-size:clamp(1.9rem,3.7vw,3.45rem);margin-bottom:.2em}
+body:has(#demo:not([hidden])) main{padding-top:clamp(14px,2.5vw,34px)}
+.demo-intro{margin:0 0 16px;font-size:.86rem;color:var(--muted)}
+#app{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr);gap:clamp(18px,3vw,42px);align-items:start}
+.model-stage{margin:0;position:relative}.model-stage output{position:absolute;right:15px;top:14px;display:block;font-size:clamp(.9rem,2vw,1.45rem);font-weight:650;font-variant-numeric:tabular-nums;background:#10222c;color:#edfaf6;padding:6px 11px;border:1px solid #496872;border-radius:5px}
+.demo-controls{font-size:.82rem}.demo-controls h3{margin:0 0 8px;color:var(--ink);font-size:.95rem}.demo-controls section{padding:10px 0;border-top:1px solid var(--rule)}.demo-controls section:first-child{padding-top:0;border:0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0}.demo-controls label{line-height:1.35}.demo-controls input,.demo-controls select{color:var(--ink);background:#fffcf5;border:1px solid #bac5bc;border-radius:4px;padding:.35em .4em}.demo-controls input[type=number]{width:85px}.demo-controls input[type=text]{width:108px}
+#connect{background:var(--accent);color:white;border-color:var(--accent)}#connect:hover{background:#34725e}
+#status{margin:6px 0 0;font-size:.78rem;color:var(--muted)}.telemetry summary{cursor:pointer;color:var(--accent);font-weight:650}.telemetry svg{display:block;width:100%;max-height:100px;color:var(--muted);margin-top:5px}.telemetry pre{height:69px;margin:4px 0 7px;padding:6px 9px;font-size:.68rem;white-space:pre-wrap}
+@media(max-width:780px){.cover:not([hidden]),#app,.split{grid-template-columns:1fr}.cover:not([hidden]){min-height:auto}.cover h1{margin-bottom:.25em}header span{display:none}.slide table{font-size:.8rem}th,td{padding:7px 5px}}
+@media print{header,nav{display:none}body{background:white}.slide[hidden]{display:block}.slide{break-after:page}.slide:last-child{break-after:auto}main{padding:0}.cover:not([hidden]){min-height:auto}}
+</style></head><body>
+<header><strong>Universidad Nacional de Colombia · Manizales</strong><span>Estructuras Computacionales</span></header>
+<main>
+<article class="slide cover" aria-label="Portada">
+<div><h1>Levitador magnético</h1>
+<p class="lead">Firmware de la STM32 Nucleo-L476RG. Prueba de banco con posición simulada por UART, OLED, LD2 y PWM.</p>
+<p class="muted">Juan Eduardo Sánchez</p></div>
+<figure><canvas class="model-view" id="cover-levitator" width="1120" height="660" role="img" aria-label="Vista isométrica del levitador en la posición nominal"></canvas>
+<figcaption class="muted">Vista del montaje basada en el CAD del proyecto · separación nominal de 10 mm</figcaption></figure>
+</article>
+<article class="slide" hidden aria-label="Propósito y alcance">
+<h2>De la posición de la esfera a una salida observable</h2>
+<div class="split"><div><h3>Levitador previsto</h3><p>Un sensor mide la separación de la esfera. El microcontrolador calcula la acción de control y un electroimán ajusta la fuerza de atracción.</p>
+<p class="muted">Integración pendiente con sensor, bobina y lazo de corriente.</p></div>
+<div><h3>Prueba de banco</h3><p>El navegador genera la entrada y permite aplicar perturbaciones. La Nucleo valida la muestra, indica el estado por LED LD2 y actualiza la salida PWM.</p><p class="muted">El retorno de la esfera lo calcula el navegador con un modelo ilustrativo.</p></div></div>
+</article>
+<article class="slide" hidden aria-label="Arquitectura y conexiones">
+<h2>Arquitectura y conexiones</h2>
+<div class="diagram" role="img" aria-label="El simulador envía posiciones y recibe telemetría por USART2. La aplicación de banco actualiza la OLED, el LED LD2 y el PWM en A0.">
+<span class="node">Simulador</span><span class="arrow">↔</span><span class="node">USB ST-LINK · USART2</span><span class="arrow">↔</span><span class="node">Parser POS · aplicación</span><span class="arrow">→</span><span class="node">OLED · LD2 · PWM</span>
+</div>
+<table><thead><tr><th>Periférico</th><th>Conexión y función</th></tr></thead><tbody>
+<tr><td>USART2</td><td>PA2 TX y PA3 RX mediante ST-LINK. 115200, 8N1. <code>POS,{mm}</code> con LF.</td></tr>
+<tr><td>GPIO</td><td>LD2 integrado en PA5, activo en alto.</td></tr>
+<tr><td>TIM2 CH1</td><td>A0 (PA0) genera PWM de 25 kHz. Instrumento entre A0 y GND.</td></tr>
+<tr><td>I²C1</td><td>OLED en 0x3C. D15 (PB8) SCL, D14 (PB9) SDA, 3V3 y GND.</td></tr>
+<tr><td>SysTick</td><td>Base de tiempo de 1 ms para programar actualizaciones y telemetría.</td></tr>
+</tbody></table>
+</article>
+<article class="slide" hidden aria-label="Concurrencia">
+<h2>Las actualizaciones siguen mientras llega una trama</h2>
+<div class="split"><div><ul>
+<li><strong>UART.</strong> El bucle comprueba si hay un byte y sirve la cola TX. El parser conserva la línea parcial.</li>
+<li><strong>Aplicación.</strong> Cada 10 ms nominales actualiza el estado del LED y la consigna PWM. Cada 200 ms encola la telemetría.</li>
+<li><strong>OLED.</strong> Refresca posición, estado y duty cada 200 ms mediante I²C por interrupciones.</li>
+<li><strong>PWM.</strong> TIM2 genera los flancos por hardware entre actualizaciones.</li></ul></div>
+<div><pre>receive(now);
+uart_service_tx();
+oled_service();
+if (now - last_update >= UPDATE_MS) {
+    last_update = now;
+    update(now);
+}</pre><p class="muted">Bucle cooperativo sin RTOS. Una trama incompleta devuelve el control al bucle. El contador de actualizaciones permite comprobarlo.</p></div></div>
+</article>
+<article class="slide" hidden id="demo" aria-label="Demostración interactiva">
+<h2>Demostración en vivo</h2>
+<p class="demo-intro">Conecta la Nucleo y aplica una perturbación. Compara la posición, el estado y el duty en la OLED con la traza UART.</p>
+<div id="app">
+<figure class="model-stage">
+<canvas class="model-view" id="levitator-scene" width="1120" height="660" role="img" aria-label="Montaje del levitador con la esfera en movimiento"></canvas>
+<output id="value" aria-label="Separación entre el electroimán y la esfera">10.00 mm</output>
+<small>Esfera de Ø16 mm · haz IR fijo a la altura del borde superior en equilibrio</small>
+</figure>
+<div class="demo-controls">
+<section aria-label="Perturbación">
+<h3>Posición de la esfera</h3>
+<div class="row"><label>Desplazamiento <input id="step" type="number" value="1.5" min="0.1" max="8" step="0.1"> mm</label></div>
+<div class="row"><button id="up">Acercar</button><button id="down">Alejar</button><button id="reset">Centrar</button></div>
+<label><input id="hold" type="checkbox"> Mantener el desplazamiento</label>
+</section>
+<section aria-label="Puerto serie">
+<h3>Puerto serie</h3>
+<div class="row"><label>Baudios <input id="baud" type="number" min="300" max="2000000" value="115200"></label>
+<label>Trama <input id="format" type="text" value="POS,{mm}" title="Usa {mm} o {um}"></label>
+<label>Final <select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label></div>
+<div class="row"><button id="connect">Conectar</button><button id="stream" disabled>Iniciar envío</button>
+<button id="split" disabled>Enviar trama en dos partes</button></div>
+<p id="status" role="status">Simulación local. Puerto desconectado.</p>
+</section>
+<section class="telemetry">
+<details open>
+<summary>Posición y traza UART</summary>
+<svg viewBox="0 0 580 235" role="img" aria-label="Historial de posición de los últimos 15 segundos">
+<path d="M42 20H568 M42 112H568 M42 204H568" stroke="#9aa9a0" stroke-dasharray="4 5"/>
+<g fill="currentColor" font-size="22"><text x="8" y="28">18</text><text x="8" y="120">10</text><text x="17" y="212">2</text><text x="42" y="230">−15 s</text><text x="504" y="230">Ahora</text></g>
+<polyline id="trace" fill="none" stroke="#2c745f" stroke-width="4"/>
+</svg>
+<pre id="log" aria-label="Traza de transmisión y recepción"></pre>
+<button id="save">Descargar CSV</button>
+</details>
+</section>
+</div></div>
+</article>
+<article class="slide" hidden aria-label="Evidencia UART">
+<h2>Evidencia real de operación normal</h2>
+<pre>TX   "POS,9.13&#92;n"
+RX   ACK,POS
+RX   STAT,508600,50860,9130,MOVING,442,0
+
+TX   "POS,10.00&#92;n"
+RX   ACK,POS
+RX   STAT,510800,51080,10000,STABLE,478,0</pre>
+<table><thead><tr><th>Posición aceptada</th><th>Estado de la Nucleo</th><th>Duty configurado</th></tr></thead><tbody>
+<tr><td>9,13 mm</td><td>MOVING</td><td>44,2 %</td></tr><tr><td>10,00 mm</td><td>STABLE</td><td>47,8 %</td></tr></tbody></table>
+<p class="muted">Extracto de la traza USB/UART compartida durante la prueba. Los valores PWM corresponden a la consigna reportada por el firmware.</p>
+</article>
+<article class="slide" hidden aria-label="Pruebas y medición">
+<h2>Requisitos y pruebas</h2>
+<table><thead><tr><th>Requisito</th><th>Prueba</th><th>Evidencia / resultado</th></tr></thead><tbody>
+<tr><td>Aceptar posiciones</td><td>Enviar posiciones durante el retorno simulado</td><td><strong>Observado.</strong> ACK, transición a STABLE y cambio de duty en STAT.</td></tr>
+<tr><td>Coordinar eventos cercanos</td><td>Enviar una trama en dos partes separadas por 750 ms</td><td>Pendiente de captura. Esperado: STAT entre fragmentos, con el contador avanzando y la posición anterior hasta completar la línea.</td></tr>
+<tr><td>Responder a pérdida de entrada</td><td>Detener el envío más de 1,5 s</td><td>Observado por UART: STALE y duty cero.</td></tr>
+<tr><td>Verificar PWM físico</td><td>Capturar A0 a 10 mm y después mantener +1,5 mm</td><td>Pendiente de medición. Esperado: período de 40 µs en ambos casos y duty de 47,8 % a ≈54,2 %.</td></tr>
+</tbody></table>
+<p><strong>OLED verificada.</strong> El módulo respondió en 0x3C y las tres líneas se leyeron en la pantalla.</p>
+<pre>STAT,2239,220,10000,STABLE,478,0
+STAT,2439,240,11500,MOVING,542,0
+STAT,3839,380,11500,STALE,0,0</pre>
+<p class="muted">Instrumento en A0–GND. Para osciloscopio, comenzar en 10 µs/div con disparo por flanco ascendente.</p>
+</article>
+</main>
+<nav aria-label="Navegación de diapositivas"><button id="prev">← Anterior</button><span id="count" aria-live="polite"></span><button id="next">Siguiente →</button></nav>
+<script>
+(() => {
+const slides=[...document.querySelectorAll('.slide')], previous=document.querySelector('#prev'), next=document.querySelector('#next');
+const match=location.hash.match(/^#diapositiva-(\d+)$/);
+let current=Math.min(slides.length-1,Math.max(0,match?Number(match[1])-1:0));
+function show(index) {
+  current=Math.min(slides.length-1,Math.max(0,index));
+  slides.forEach((section,i)=>section.hidden=i!==current);
+  previous.disabled=current===0;
+  next.disabled=current===slides.length-1;
+  document.querySelector('#count').textContent=(current+1)+' / '+slides.length+' · '+slides[current].getAttribute('aria-label');
+  if(location.hash!=='#diapositiva-'+(current+1)) {
+    try {history.replaceState(null,'','#diapositiva-'+(current+1));} catch (_) {}
+  }
+  window.scrollTo(0,0);
+}
+previous.onclick=()=>show(current-1); next.onclick=()=>show(current+1);
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if(['ArrowRight','PageDown','ArrowLeft','PageUp','Home','End'].includes(e.key)) {
+    e.preventDefault();
+    show(e.key==='Home'?0:e.key==='End'?slides.length-1:current+(['ArrowRight','PageDown'].includes(e.key)?1:-1));
+  }
+});
+show(current);
+})();
+</script><script>
+(() => { 
+'use strict';
+const el = id => document.getElementById(id);
+const now = () => performance.now();
+const encoder = new TextEncoder();
+const history = [], events = [];
+const start = now();
+let x = 0, velocity = 0, last = start, lastSample = start;
+let port, reader, writer, receive, pending, closing, connecting = false;
+let interval, busy = false;
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+function record(direction, message) {
+  events.push([(now() - start).toFixed(1), direction, message]);
+  el('log').textContent = events.slice(-100).map(row => row.join('  ')).join('\n');
+  el('log').scrollTop = el('log').scrollHeight;
+}
+function disturb(sign) {
+  const amount = Number(el('step').value);
+  if (!Number.isFinite(amount) || amount < 0.1 || amount > 8) return;
+  x = clamp(x + sign * amount, -8, 8);
+  velocity = 0;
+  record('SIM', 'Posición tras perturbación: ' + (10 + x).toFixed(2) + ' mm');
+}
+el('up').onclick = () => disturb(-1);
+el('down').onclick = () => disturb(1);
+el('reset').onclick = () => { x = velocity = 0; record('SIM', 'Centrada'); };
+const scene = el('levitator-scene');
+function drawScene(gap, canvas = scene) {
+  const ctx = canvas.getContext('2d');
+  // Orthographic projection of the CAD layout, in millimetres.
+  const origin = [270, 223];
+  const project = (x, y, z) => [origin[0] + 1.48*x + .87*y, origin[1] - .34*x + .55*y - 1.02*z];
+  function polygon(points, fill) {
+    ctx.beginPath();
+    points.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  function block(x,y,z,w,d,h,colors) {
+    const a=project(x,y,z), b=project(x+w,y,z), c=project(x+w,y+d,z), e=project(x,y+d,z);
+    const A=project(x,y,z+h), B=project(x+w,y,z+h), C=project(x+w,y+d,z+h), E=project(x,y+d,z+h);
+    polygon([a,e,E,A], colors[2]); polygon([e,c,C,E],colors[1]); polygon([A,B,C,E],colors[0]);
+  }
+  function cylinder(x,y,z,r,h,colors,windings=false) {
+    const [px,py]=project(x,y,z), top=py-h*1.02;
+    const width=r*1.69, depth=r*.53;
+    const gradient=ctx.createLinearGradient(px-width,0,px+width,0);
+    colors.forEach((color,i)=>gradient.addColorStop(i/(colors.length-1),color));
+    ctx.fillStyle=gradient;
+    ctx.beginPath(); ctx.ellipse(px,py,width,depth,0,0,Math.PI*2); ctx.fill();
+    ctx.fillRect(px-width,top,2*width,py-top);
+    if(windings) {
+      ctx.strokeStyle='#54250f88'; ctx.lineWidth=.8;
+      for(let yy=top+2;yy<py;yy+=2) {
+        ctx.beginPath(); ctx.ellipse(px,yy,width,depth,0,0,Math.PI); ctx.stroke();
+      }
+    }
+    ctx.fillStyle=colors[1];
+    ctx.beginPath(); ctx.ellipse(px,top,width,depth,0,0,Math.PI*2); ctx.fill();
+  }
+  function line(a,b,color,width=1,dash=[]) {
+    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.setTransform(canvas.width/560,0,0,canvas.height/330,0,0);
+  ctx.clearRect(0,0,560,330);
+  const ambient=ctx.createRadialGradient(285,142,20,285,142,310);
+  ambient.addColorStop(0,'#1b3541'); ambient.addColorStop(1,'#0a161f');
+  ctx.fillStyle=ambient; ctx.fillRect(0,0,560,330);
+  const dark=['#496370','#253945','#162731'];
+  const metal=['#9eb3bc','#6c838f','#405763'];
+  const brass=['#814018','#f7bc66','#925020'];
+  block(-125,-85,-10,250,170,10,['#40515a','#243640','#192932']);
+  block(-100,-33,0,20,20,174,metal);
+  line(project(-94,-13,3),project(-94,-13,171),'#c0d0d675');
+  block(40,-5,0,10,10,116,dark);
+  cylinder(0,0,0,8,84,brass);
+  cylinder(0,0,84,8,3,brass);
+  cylinder(0,0,120,6.35,13,['#52626a','#c4d3da','#52626a']);
+  cylinder(0,0,130,23,3,dark);
+  cylinder(0,0,133,21.1,40,['#5b2814','#d88843','#873c16'],true);
+  cylinder(0,0,173,23,3,dark);
+  block(-100,-35,174,135,50,8,metal);
+  cylinder(0,0,182,15,7,['#26353e','#7b8d95','#344650']);
+
+  // The beam is fixed at z=110. Split it where the sphere intersects its axis.
+  const centerZ=112-gap;
+  const blockedHalf=Math.sqrt(Math.max(0,64-(110-centerZ)**2));
+  line(project(-45,0,110),project(-blockedHalf,0,110),'#ff8265',1.5,[4,3]);
+  line(project(blockedHalf,0,110),project(45,0,110),blockedHalf ? '#ff826555' : '#ff8265',1.5,[4,3]);
+
+  const [sx,sy]=project(0,0,centerZ);
+  const sphere=ctx.createRadialGradient(sx-4,sy-4,1,sx,sy,12);
+  sphere.addColorStop(0,'#ffffff'); sphere.addColorStop(.28,'#dbe8ed');
+  sphere.addColorStop(.67,'#8da7b3'); sphere.addColorStop(1,'#314653');
+  ctx.fillStyle=sphere; ctx.beginPath(); ctx.arc(sx,sy,10.5,0,2*Math.PI); ctx.fill();
+  ctx.strokeStyle='#d7e8ef80'; ctx.stroke();
+
+  block(-50,-5,0,10,10,116,dark);
+  for(const x of [-45,45]) {
+    const [px,py]=project(x,4.5,110);
+    ctx.fillStyle='#ff8a72'; ctx.beginPath(); ctx.arc(px,py,2.9,0,2*Math.PI); ctx.fill();
+  }
+  block(52,22,0,70,53,31,['#2d5e52','#204c45','#183a35']);
+
+  function callout(text, anchor, end) {
+    line(anchor,end,'#9ab4be',.85);
+    ctx.fillStyle='#e1eef1'; ctx.font='600 13px system-ui'; ctx.textBaseline='middle';
+    ctx.textAlign=end[0]<anchor[0]?'right':'left';
+    ctx.fillText(text,end[0]+(end[0]<anchor[0]?-6:6),end[1]);
+  }
+  callout('Electroimán',project(18,0,152),[340,49]);
+  callout('Haz IR',project(24,0,110),[374,99]);
+  callout('Pedestal con copa',project(-5,0,79),[191,143]);
+  callout('Caja de control',project(99,65,31),[449,244]);
+}
+
+function render(t) {
+  const dt = clamp((t - last) / 1000, 0, 0.035);
+  last = t;
+  if (!el('hold').checked) {
+    velocity += (-16 * x - 4 * velocity) * dt;
+    x = clamp(x + velocity * dt, -8, 8);
+  } else velocity = 0;
+  el('value').textContent = (10 + x).toFixed(2) + ' mm';
+  if (scene.getClientRects().length) drawScene(10 + x);
+  if (t - lastSample >= 35) {
+    lastSample = t;
+    history.push([t, x]);
+    while (history.length && history[0][0] < t - 15000) history.shift();
+    el('trace').setAttribute('points', history.map(([time, position]) =>
+      `${568 - (t - time) * 526 / 15000},${112 - position * 11.5}`).join(' '));
+  }
+  requestAnimationFrame(render);
+}
+drawScene(10, el('cover-levitator'));
+requestAnimationFrame(render);
+function frame() {
+  const mm = 10 + x;
+  return el('format').value.replaceAll('{mm}', mm.toFixed(2))
+    .replaceAll('{um}', Math.round(mm * 1000)) + { LF: '\n', CRLF: '\r\n', CR: '\r' }[el('ending').value];
+}
+function write(data) {
+  pending = writer.write(encoder.encode(data));
+  return pending;
+}
+function refresh() {
+  el('connect').disabled = connecting || Boolean(closing);
+  el('connect').textContent = port ? 'Desconectar' : 'Conectar';
+  el('stream').disabled = !writer || busy || Boolean(closing);
+  el('split').disabled = !writer || busy || Boolean(interval) || Boolean(closing);
+  el('stream').textContent = interval ? 'Detener envío' : 'Iniciar envío';
+}
+function stop() { clearInterval(interval); interval = undefined; refresh(); }
+async function readReplies() {
+  const decoder = new TextDecoder();
+  let partial = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      partial += decoder.decode(value, { stream: true });
+      const lines = partial.split(/\r\n|\n|\r/);
+      partial = lines.pop();
+      lines.filter(Boolean).forEach(line => record('RX', line));
+      if (partial.length > 2048) { record('RX', partial); partial = ''; }
+    }
+  } catch (error) {
+    if (!closing) record('ERROR', error.message);
+  } finally {
+    partial += decoder.decode();
+    if (partial) record('RX parcial', partial);
+  }
+}
+function disconnect() {
+  if (!port) return;
+  if (closing) return closing;
+  closing = Promise.resolve().then(async () => {
+    stop();
+    await Promise.allSettled([reader?.cancel(), pending]);
+    await receive;
+    reader?.releaseLock();
+    writer?.releaseLock();
+    try { await port.close(); } catch (error) { record('ERROR', error.message); }
+    port = reader = writer = receive = pending = undefined;
+    el('status').textContent = 'Puerto desconectado.';
+  }).finally(() => { closing = undefined; refresh(); });
+  refresh();
+  return closing;
+}
+el('connect').onclick = async () => {
+  if (port) return disconnect();
+  if (!navigator.serial) {
+    el('status').textContent = 'Web Serial no está disponible. Abre esta página en Chrome de escritorio desde localhost.';
+    return;
+  }
+  connecting = true;
+  refresh();
+  try {
+    const baudRate = Number(el('baud').value);
+    if (!Number.isInteger(baudRate) || baudRate < 300 || baudRate > 2000000) throw Error('Baudios fuera de rango.');
+    const selected = await navigator.serial.requestPort();
+    await selected.open({ baudRate });
+    port = selected;
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    receive = readReplies();
+    el('status').textContent = 'Puerto abierto a ' + baudRate + ' baudios.';
+  } catch (error) {
+    el('status').textContent = error.message;
+    await disconnect();
+  } finally { connecting = false; refresh(); }
+};
+navigator.serial?.addEventListener('disconnect', event => {
+  if (event.target === port) void disconnect();
+});
+async function transmit(split) {
+  if (!writer || busy || closing) return;
+  const activeWriter = writer;
+  busy = true;
+  refresh();
+  try {
+    const data = frame();
+    if (split) {
+      const cut = Math.max(1, Math.floor(el('format').value ? data.trimEnd().length / 2 : 0));
+      await write(data.slice(0, cut));
+      record('TX parcial', JSON.stringify(data.slice(0, cut)));
+      await new Promise(resolve => setTimeout(resolve, 750));
+      if (writer !== activeWriter || closing) return;
+      await write(data.slice(cut));
+      record('TX final', JSON.stringify(data.slice(cut)));
+    } else {
+      await write(data);
+      record('TX', JSON.stringify(data));
+    }
+  } catch (error) { stop(); record('ERROR', error.message); }
+  finally { busy = false; refresh(); }
+}
+el('stream').onclick = () => {
+  if (interval) return stop();
+  interval = setInterval(() => void transmit(false), 100);
+  void transmit(false);
+  refresh();
+};
+el('split').onclick = () => void transmit(true);
+el('save').onclick = () => {
+  const rows = [['tiempo_pc_ms', 'tipo', 'mensaje'], ...events];
+  const csv = rows.map(row => row.map(field => '"' + field.replaceAll('"', '""') + '"').join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'traza-levitador.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+ })();
+</script></body></html>
