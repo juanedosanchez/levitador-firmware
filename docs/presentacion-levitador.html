@@ -70,6 +70,19 @@ body:has(#demo:not([hidden])) main{padding-top:clamp(14px,2.5vw,34px)}
 <li><h3>Actualizar</h3><p><code>update()</code> decide <strong>MOVING</strong>. Cambian LD2, OLED y la consigna PWM.</p></li>
 </ol>
 <p class="speak">USART2 transporta los caracteres. El protocolo les da significado. LF marca cuándo se puede interpretar la línea.</p>
+<details><summary>Ver código de recepción UART</summary>
+<pre>switch (uart_read(&amp;byte)) {
+case UART_EMPTY: return;
+case UART_ERROR: discard = true; return;
+case UART_BYTE: break;
+}
+// Al recibir CR o LF, valida la línea completa.
+if (parse_position(line, &amp;sample)) {
+    position = sample;
+    last_sample = now;
+    has_sample = true;
+    send("ACK,POS\r\n");
+}</pre><small>Dos extractos de <code>receive()</code> en <code>src/main.c</code>.</small></details>
 <details><summary>Pines y periféricos de la Nucleo</summary>
 <table><thead><tr><th>Periférico</th><th>Conexión y función</th></tr></thead><tbody>
 <tr><td>USART2</td><td>PA2 TX y PA3 RX mediante ST-LINK. 115200, 8N1. <code>POS,{mm}</code> con LF.</td></tr>
@@ -79,21 +92,25 @@ body:has(#demo:not([hidden])) main{padding-top:clamp(14px,2.5vw,34px)}
 <tr><td>SysTick</td><td>Base de tiempo de 1 ms para programar actualizaciones y telemetría.</td></tr>
 </tbody></table></details>
 </article>
-<article class="slide" hidden aria-label="Concurrencia">
-<h2>Las actualizaciones siguen mientras llega una trama</h2>
-<div class="split"><div><ul>
-<li><strong>UART.</strong> El bucle comprueba si hay un byte y sirve la cola TX. El parser conserva la línea parcial.</li>
-<li><strong>Aplicación.</strong> Cada 10 ms nominales actualiza el estado del LED y la consigna PWM. Cada 200 ms encola <code>STAT</code>.</li>
-<li><strong>OLED.</strong> Refresca posición, estado y duty cada 200 ms mediante I²C por interrupciones.</li>
-<li><strong>PWM.</strong> TIM2 genera 25 kHz por hardware. Cada período dura 40 µs y el duty indica qué fracción permanece en alto.</li></ul></div>
-<div><pre>receive(now);
-uart_service_tx();
-oled_service();
-if (now - last_update >= UPDATE_MS) {
-    last_update = now;
-    update(now);
-}</pre><p class="muted">Bucle cooperativo sin RTOS. Una trama incompleta devuelve el control al bucle. El contador de actualizaciones permite comprobarlo.</p></div></div>
-</article>
+<article class="slide" hidden aria-label="Superloop del firmware">
+<h2>El superloop de <code>main.c</code></h2>
+<div class="split"><div><pre>for (;;) {
+        const uint32_t now = HAL_GetTick();
+        receive(now);
+        uart_service_tx();
+        oled_service();
+        if (now - last_update &gt;= UPDATE_MS) {
+            last_update = now;
+            update(now);
+        }
+        if (now - last_report &gt;= REPORT_MS) {
+            last_report = now;
+        // Construye y encola STAT y llama oled_show().
+    }
+}</pre><small>Fragmento del bucle principal. Se abrevia la construcción de STAT.</small></div>
+<div><h3>Cada vuelta del bucle</h3><p><code>receive()</code> consulta un byte de USART2. Si no hay byte, retorna. <code>uart_service_tx()</code> manda un byte de la cola si el periférico está listo. <code>oled_service()</code> avanza el envío si el bus está libre.</p>
+<h3>Cada 10 y 200 ms</h3><p><code>update()</code> aplica estado, LD2 y PWM cada 10 ms. Cada 200 ms se encola <code>STAT</code> y <code>oled_show()</code> prepara las tres filas.</p>
+<p class="speak">Mientras una línea está incompleta, el bucle sigue haciendo sus otras comprobaciones.</p></div></div></article>
 <article class="slide" hidden id="demo" aria-label="Modelo del levitador">
 <h2>Modelo del levitador</h2>
 <p class="demo-intro">Señala el sensor, la esfera y el electroimán. <strong>Acercar</strong> y <strong>Alejar</strong> ilustran cómo cambia la posición en el modelo. La evidencia de la Nucleo está en las dos diapositivas siguientes.</p>
@@ -133,6 +150,47 @@ if (now - last_update >= UPDATE_MS) {
 </section>
 </div></div>
 </article>
+<article class="slide" hidden aria-label="Estados del firmware">
+<h2>Cómo decide el estado <code>update()</code></h2>
+<div class="split"><div><pre>    if (!has_sample || now - last_sample &gt;= STALE_MS) {
+        state = has_sample ? &quot;STALE&quot; : &quot;WAIT&quot;;
+        stable = settling = false;
+        duty = 0;
+        led_set(0);
+    } else {
+        // error = distancia absoluta a 10000 µm
+        if (error &gt; 500U) stable = false;
+        if (error &lt;= 300U) {
+            if (!settling) settle_started = now;
+            settling = true;
+            if (now - settle_started &gt;= SETTLE_MS) stable = true;
+        } else settling = false;
+        state = stable ? &quot;STABLE&quot; : &quot;MOVING&quot;;
+        // Actualiza LD2 y la consigna PWM.
+    }</pre><small>Extracto abreviado de <code>src/main.c</code>. <code>error</code> está en micrómetros.</small></div>
+<div><table><thead><tr><th>Condición</th><th>Estado y LD2</th></tr></thead><tbody>
+<tr><td>Arranque, sin muestra válida</td><td><code>WAIT</code> · apagado</td></tr>
+<tr><td>Muestra vigente, aún sin estabilizar</td><td><code>MOVING</code> · parpadea</td></tr>
+<tr><td>500 ms dentro de ±0,3 mm</td><td><code>STABLE</code> · fijo</td></tr>
+<tr><td>Desde STABLE, error mayor a 0,5 mm</td><td><code>MOVING</code> · parpadea</td></tr>
+<tr><td>1,5 s sin muestra válida</td><td><code>STALE</code> · apagado, PWM a cero</td></tr>
+</tbody></table><p class="speak">El estado se calcula cada 10 ms con banderas y tiempos. Las dos bandas evitan saltos repetidos cerca del borde.</p></div></div></article>
+<article class="slide" hidden aria-label="Interrupciones y hardware">
+<h2>Qué ejecuta cada interrupción</h2>
+<div class="split"><div><pre>void SysTick_Handler(void)
+{
+    HAL_IncTick();
+}
+
+void I2C1_EV_IRQHandler(void) { HAL_I2C_EV_IRQHandler(&amp;bus); }
+void I2C1_ER_IRQHandler(void) { HAL_I2C_ER_IRQHandler(&amp;bus); }</pre><small>Funciones de interrupción en <code>src/board.c</code> y <code>src/oled.c</code>.</small>
+<p><strong>OLED:</strong> <code>oled_service()</code> arranca un envío con <code>HAL_I2C_Master_Transmit_IT()</code>. La máquina de estados de la OLED pasa por <code>IDLE → SEND_COMMAND → SEND_ROW → ROW_IN_FLIGHT</code>. Repite por cada fila y vuelve a <code>IDLE</code> al terminar.</p></div>
+<div><table><thead><tr><th>Recurso</th><th>Cómo avanza</th></tr></thead><tbody>
+<tr><td>SysTick</td><td>Interrupción cada 1 ms. <code>HAL_IncTick()</code> actualiza el reloj que lee el superloop.</td></tr>
+<tr><td>I²C1</td><td>Interrupciones de evento y error. HAL atiende la transferencia a la OLED en segundo plano.</td></tr>
+<tr><td>USART2</td><td>Sondeo de recepción y transmisión en el superloop.</td></tr>
+<tr><td>TIM2</td><td>Genera PWM a 25 kHz por hardware. <code>pwm_set_permille()</code> escribe la comparación.</td></tr>
+</tbody></table></div></div></article>
 <article class="slide" hidden aria-label="Evidencia UART">
 <h2>Cómo leer lo que responde la placa</h2>
 <pre>TX   "POS,9.13&#92;n"
