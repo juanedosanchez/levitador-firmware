@@ -31,6 +31,11 @@ body:has(#demo:not([hidden])) main{padding-top:clamp(14px,2.5vw,34px)}
 #status{margin:6px 0 0;font-size:.78rem;color:var(--muted)}.telemetry summary{cursor:pointer;color:var(--accent);font-weight:650}.telemetry svg{display:block;width:100%;max-height:100px;color:var(--muted);margin-top:5px}.telemetry pre{height:69px;margin:4px 0 7px;padding:6px 9px;font-size:.68rem;white-space:pre-wrap}
 @media(max-width:780px){.cover:not([hidden]),#app,.split{grid-template-columns:1fr}.cover:not([hidden]){min-height:auto}.cover h1{margin-bottom:.25em}header span{display:none}.slide table{font-size:.8rem}th,td{padding:7px 5px}}
 @media print{header,nav{display:none}body{background:white}.slide[hidden]{display:block}.slide{break-after:page}.slide:last-child{break-after:auto}main{padding:0}.cover:not([hidden]){min-height:auto}}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;list-style:none;padding:0;margin:1.25rem 0}
+.steps li{border-top:2px solid var(--accent);padding-top:9px}.steps h3{margin-bottom:5px}.steps p{margin:0;font-size:.92rem}
+.speak{border-left:3px solid var(--accent);padding-left:12px;color:var(--muted);font-size:.92rem}
+.slide details{margin:1rem 0}.slide summary{color:var(--accent);cursor:pointer;font-weight:650}
+@media(max-width:780px){.steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
 </style></head><body>
 <header><strong>Universidad Nacional de Colombia · Manizales</strong><span>Estructuras Computacionales</span></header>
 <main>
@@ -48,25 +53,33 @@ body:has(#demo:not([hidden])) main{padding-top:clamp(14px,2.5vw,34px)}
 <div><h3>Prueba de banco</h3><p>El navegador genera la entrada y permite aplicar perturbaciones. La Nucleo valida la muestra, indica el estado por LED LD2 y actualiza la salida PWM.</p><p class="muted">El retorno de la esfera lo calcula el navegador con un modelo ilustrativo.</p></div></div>
 </article>
 <article class="slide" hidden aria-label="Arquitectura y conexiones">
-<h2>Arquitectura y conexiones</h2>
+<h2>De Alejar a la salida</h2>
 <div class="diagram" role="img" aria-label="El simulador envía posiciones y recibe telemetría por USART2. La aplicación de banco actualiza la OLED, el LED LD2 y el PWM en A0.">
 <span class="node">Simulador</span><span class="arrow">↔</span><span class="node">USB ST-LINK · USART2</span><span class="arrow">↔</span><span class="node">Parser POS · aplicación</span><span class="arrow">→</span><span class="node">OLED · LD2 · PWM</span>
 </div>
+<ol class="steps" aria-label="Recorrido de una posición">
+<li><h3>Simular</h3><p><strong>10,00 → 11,50 mm.</strong> Chrome envía <code>POS,11.50</code> y un fin de línea.</p></li>
+<li><h3>Recibir</h3><p><code>uart.c</code> lee un byte. <code>receive()</code> reúne los bytes hasta LF.</p></li>
+<li><h3>Validar</h3><p><code>parse_position()</code> comprueba la línea. Guarda <strong>11500 µm</strong> y responde <code>ACK,POS</code>.</p></li>
+<li><h3>Actualizar</h3><p><code>update()</code> decide <strong>MOVING</strong>. Cambian LD2, OLED y la consigna PWM.</p></li>
+</ol>
+<p class="speak">USART2 transporta los caracteres. El protocolo les da significado. LF marca cuándo se puede interpretar la línea.</p>
+<details><summary>Pines y periféricos de la Nucleo</summary>
 <table><thead><tr><th>Periférico</th><th>Conexión y función</th></tr></thead><tbody>
 <tr><td>USART2</td><td>PA2 TX y PA3 RX mediante ST-LINK. 115200, 8N1. <code>POS,{mm}</code> con LF.</td></tr>
 <tr><td>GPIO</td><td>LD2 integrado en PA5, activo en alto.</td></tr>
 <tr><td>TIM2 CH1</td><td>A0 (PA0) genera PWM de 25 kHz. Instrumento entre A0 y GND.</td></tr>
 <tr><td>I²C1</td><td>OLED en 0x3C. D15 (PB8) SCL, D14 (PB9) SDA, 3V3 y GND.</td></tr>
 <tr><td>SysTick</td><td>Base de tiempo de 1 ms para programar actualizaciones y telemetría.</td></tr>
-</tbody></table>
+</tbody></table></details>
 </article>
 <article class="slide" hidden aria-label="Concurrencia">
 <h2>Las actualizaciones siguen mientras llega una trama</h2>
 <div class="split"><div><ul>
 <li><strong>UART.</strong> El bucle comprueba si hay un byte y sirve la cola TX. El parser conserva la línea parcial.</li>
-<li><strong>Aplicación.</strong> Cada 10 ms nominales actualiza el estado del LED y la consigna PWM. Cada 200 ms encola la telemetría.</li>
+<li><strong>Aplicación.</strong> Cada 10 ms nominales actualiza el estado del LED y la consigna PWM. Cada 200 ms encola <code>STAT</code>.</li>
 <li><strong>OLED.</strong> Refresca posición, estado y duty cada 200 ms mediante I²C por interrupciones.</li>
-<li><strong>PWM.</strong> TIM2 genera los flancos por hardware entre actualizaciones.</li></ul></div>
+<li><strong>PWM.</strong> TIM2 genera 25 kHz por hardware. Cada período dura 40 µs y el duty indica qué fracción permanece en alto.</li></ul></div>
 <div><pre>receive(now);
 uart_service_tx();
 oled_service();
@@ -77,7 +90,7 @@ if (now - last_update >= UPDATE_MS) {
 </article>
 <article class="slide" hidden id="demo" aria-label="Demostración interactiva">
 <h2>Demostración en vivo</h2>
-<p class="demo-intro">Conecta la Nucleo y aplica una perturbación. Compara la posición, el estado y el duty en la OLED con la traza UART.</p>
+<p class="demo-intro">Conecta e inicia el envío. <strong>Centrar → STABLE</strong> · <strong>Mantener + Alejar → MOVING</strong> · <strong>Detener &gt; 1,5 s → STALE</strong>.</p>
 <div id="app">
 <figure class="model-stage">
 <canvas class="model-view" id="levitator-scene" width="1120" height="660" role="img" aria-label="Montaje del levitador con la esfera en movimiento"></canvas>
@@ -115,7 +128,7 @@ if (now - last_update >= UPDATE_MS) {
 </div></div>
 </article>
 <article class="slide" hidden aria-label="Evidencia UART">
-<h2>Evidencia real de operación normal</h2>
+<h2>Cómo leer lo que responde la placa</h2>
 <pre>TX   "POS,9.13&#92;n"
 RX   ACK,POS
 RX   STAT,508600,50860,9130,MOVING,442,0
@@ -125,7 +138,14 @@ RX   ACK,POS
 RX   STAT,510800,51080,10000,STABLE,478,0</pre>
 <table><thead><tr><th>Posición aceptada</th><th>Estado de la Nucleo</th><th>Duty configurado</th></tr></thead><tbody>
 <tr><td>9,13 mm</td><td>MOVING</td><td>44,2 %</td></tr><tr><td>10,00 mm</td><td>STABLE</td><td>47,8 %</td></tr></tbody></table>
-<p class="muted">Extracto de la traza USB/UART compartida durante la prueba. Los valores PWM corresponden a la consigna reportada por el firmware.</p>
+<p class="speak"><code>STAT,510800,51080,10000,STABLE,478,0</code><br>Tiempo de placa · actualizaciones · posición en µm · estado · duty en milésimas · descartes TX.</p>
+<details><summary>Qué decide el estado y qué hace LD2</summary>
+<table><thead><tr><th>Estado</th><th>Criterio de banco</th><th>LD2</th></tr></thead><tbody>
+<tr><td>WAIT</td><td>Aún no hay una muestra válida.</td><td>Apagado</td></tr>
+<tr><td>MOVING</td><td>Se está asentando o salió de ±0,5 mm.</td><td>Parpadea</td></tr>
+<tr><td>STABLE</td><td>Acumuló 500 ms dentro de ±0,3 mm.</td><td>Fijo</td></tr>
+<tr><td>STALE</td><td>Transcurrieron 1,5 s sin muestra válida.</td><td>Apagado</td></tr>
+</tbody></table></details>
 </article>
 <article class="slide" hidden aria-label="Pruebas y medición">
 <h2>Requisitos y pruebas</h2>
